@@ -65,6 +65,30 @@ func (h *Handler) lpop(args []string) (string, error) {
 	return resp.BulkString(values[0]), nil
 }
 
+func (h *Handler) blpop(args []string) (string, error) {
+	if err := assertArgs(args, BLPOP, 3); err != nil {
+		return "", err
+	}
+
+	timeout, err := strconv.Atoi(args[2])
+	if err != nil {
+		return "", errNotInteger
+	}
+	if timeout < 0 {
+		return "", errOutOfRange
+	}
+
+	values, ok, err := h.store.BLPop(args[1])
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return resp.NullBulkString(), nil
+	}
+
+	return resp.Array(values), nil
+}
+
 func (h *Handler) lrange(args []string) (string, error) {
 	if err := assertExactArgs(args, LRANGE, 4); err != nil {
 		return "", err

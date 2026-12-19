@@ -11,6 +11,7 @@ linters:
 formatters:
     enable:
         - gofmt
+        - goimports
     exclusions:
         warn-unused: false
         generated: strict

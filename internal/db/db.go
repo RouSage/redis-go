@@ -19,6 +19,10 @@ type listValue []string
 func (stringValue) isValue() {}
 func (listValue) isValue()   {}
 
+type waiter struct {
+	ch chan string // buffered, cap 1
+}
+
 type data struct {
 	value     value
 	expiresAt time.Time
@@ -29,13 +33,15 @@ func (d data) expired(now time.Time) bool {
 }
 
 type DB struct {
-	store map[string]data
-	mu    sync.Mutex
+	store   map[string]data
+	waiters map[string][]*waiter
+	mu      sync.Mutex
 }
 
 func New() *DB {
 	return &DB{
-		store: make(map[string]data),
+		store:   make(map[string]data),
+		waiters: make(map[string][]*waiter),
 	}
 }
 
@@ -78,9 +84,11 @@ func (db *DB) RPush(key string, values ...string) (int, error) {
 	}
 
 	list = append(list, values...)
-	db.store[key] = data{value: list}
+	length := len(list)
+	list = db.serveWaiters(key, list)
+	db.settleList(key, list)
 
-	return len(list), nil
+	return length, nil
 }
 
 func (db *DB) LPush(key string, values ...string) (int, error) {
@@ -95,32 +103,41 @@ func (db *DB) LPush(key string, values ...string) (int, error) {
 
 	slices.Reverse(values)
 	list = append(values, list...)
-	db.store[key] = data{value: list}
+	length := len(list)
+	list = db.serveWaiters(key, list)
+	db.settleList(key, list)
 
-	return len(list), nil
+	return length, nil
 }
 
 func (db *DB) LPop(key string, num int) ([]string, bool, error) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
-	list, err := db.lookupList(key)
+	return db.lpop(key, num)
+}
+
+func (db *DB) BLPop(key string) ([]string, bool, error) {
+	db.mu.Lock()
+
+	values, ok, err := db.lpop(key, 1)
 	if err != nil {
+		db.mu.Unlock()
 		return nil, false, err
 	}
-	if len(list) == 0 {
-		return nil, false, nil
+	if ok {
+		db.mu.Unlock()
+		values = append([]string{key}, values...)
+		return values, ok, nil
 	}
 
-	num = min(num, len(list))
-	values := list[:num]
-	if num >= len(list) {
-		db.delete(key)
-	} else {
-		db.store[key] = data{value: slices.Clone(list[num:])}
-	}
+	w := &waiter{ch: make(chan string, 1)}
+	db.waiters[key] = append(db.waiters[key], w)
+	db.mu.Unlock()
 
-	return values, true, nil
+	value := <-w.ch
+
+	return []string{key, value}, true, nil
 }
 
 func (db *DB) LRange(key string, start, stop int) ([]string, error) {
@@ -161,6 +178,41 @@ func (db *DB) LLen(key string) (int, error) {
 	return len(list), nil
 }
 
+func (db *DB) serveWaiters(key string, list listValue) listValue {
+	waiters := db.waiters[key]
+
+	// FIFO serve waiters with available list values
+	for len(waiters) > 0 && len(list) > 0 {
+		waiters[0].ch <- list[0]
+		waiters, list = waiters[1:], list[1:]
+	}
+
+	if len(waiters) == 0 {
+		delete(db.waiters, key)
+	} else {
+		db.waiters[key] = waiters
+	}
+
+	return list
+}
+
+func (db *DB) lpop(key string, num int) (listValue, bool, error) {
+	list, err := db.lookupList(key)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(list) == 0 {
+		return nil, false, nil
+	}
+
+	num = min(num, len(list))
+	values := list[:num]
+
+	db.settleList(key, slices.Clone(list[num:]))
+
+	return values, true, nil
+}
+
 func (db *DB) lookup(key string) (data, bool) {
 	d, ok := db.store[key]
 	if !ok {
@@ -188,6 +240,15 @@ func (db *DB) lookupList(key string) (listValue, error) {
 	}
 
 	return list, nil
+}
+
+func (db *DB) settleList(key string, list listValue) {
+	if len(list) == 0 {
+		db.delete(key)
+		return
+	}
+
+	db.store[key] = data{value: list}
 }
 
 func (db *DB) delete(key string) {

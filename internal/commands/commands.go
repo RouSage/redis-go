@@ -18,6 +18,7 @@ const (
 	RPUSH   Command = "RPUSH"
 	LPUSH   Command = "LPUSH"
 	LPOP    Command = "LPOP"
+	BLPOP   Command = "BLPOP"
 	LRANGE  Command = "LRANGE"
 	LLEN    Command = "LLEN"
 )
@@ -28,6 +29,7 @@ type Store interface {
 	RPush(key string, values ...string) (int, error)
 	LPush(key string, values ...string) (int, error)
 	LPop(key string, num int) ([]string, bool, error)
+	BLPop(key string) ([]string, bool, error)
 	LRange(key string, start, stop int) ([]string, error)
 	LLen(key string) (int, error)
 }
@@ -82,6 +84,9 @@ func (h *Handler) Handle(args []string) (string, error) {
 
 	case LPOP:
 		return h.lpop(args)
+
+	case BLPOP:
+		return h.blpop(args)
 
 	case LRANGE:
 		return h.lrange(args)
