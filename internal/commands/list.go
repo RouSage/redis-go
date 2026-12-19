@@ -1,7 +1,9 @@
 package commands
 
 import (
+	"math"
 	"strconv"
+	"time"
 
 	"github.com/codecrafters-io/redis-starter-go/internal/resp"
 )
@@ -70,20 +72,20 @@ func (h *Handler) blpop(args []string) (string, error) {
 		return "", err
 	}
 
-	timeout, err := strconv.Atoi(args[2])
-	if err != nil {
-		return "", errNotInteger
+	timeout, err := strconv.ParseFloat(args[2], 64)
+	if err != nil || math.IsNaN(timeout) || math.IsInf(timeout, 0) {
+		return "", errInvalidTimeout
 	}
 	if timeout < 0 {
-		return "", errOutOfRange
+		return "", errNegativeTimeout
 	}
 
-	values, ok, err := h.store.BLPop(args[1])
+	values, ok, err := h.store.BLPop(args[1], time.Duration(timeout*float64(time.Second)))
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return resp.NullBulkString(), nil
+		return resp.NullArray(), nil
 	}
 
 	return resp.Array(values), nil

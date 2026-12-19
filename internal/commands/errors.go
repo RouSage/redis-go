@@ -7,10 +7,12 @@ import (
 )
 
 var (
-	errSyntax        = errors.New("ERR syntax error")
-	errInvalidExpire = errors.New("ERR invalid expire time in 'set' command")
-	errNotInteger    = errors.New("ERR value is not an integer or out of range")
-	errOutOfRange    = errors.New("ERR value is out of range, must be positive")
+	errSyntax          = errors.New("ERR syntax error")
+	errInvalidExpire   = errors.New("ERR invalid expire time in 'set' command")
+	errNotInteger      = errors.New("ERR value is not an integer or out of range")
+	errOutOfRange      = errors.New("ERR value is out of range, must be positive")
+	errInvalidTimeout  = errors.New("ERR timeout is not a float or out of range")
+	errNegativeTimeout = errors.New("ERR timeout is negative")
 )
 
 func errWrongArgs(cmd string) error {

@@ -117,7 +117,7 @@ func (db *DB) LPop(key string, num int) ([]string, bool, error) {
 	return db.lpop(key, num)
 }
 
-func (db *DB) BLPop(key string) ([]string, bool, error) {
+func (db *DB) BLPop(key string, timeout time.Duration) ([]string, bool, error) {
 	db.mu.Lock()
 
 	values, ok, err := db.lpop(key, 1)
@@ -135,9 +135,29 @@ func (db *DB) BLPop(key string) ([]string, bool, error) {
 	db.waiters[key] = append(db.waiters[key], w)
 	db.mu.Unlock()
 
-	value := <-w.ch
+	var expired <-chan time.Time
+	if timeout > 0 {
+		timer := time.NewTimer(timeout)
+		defer timer.Stop()
+		expired = timer.C
+	}
 
-	return []string{key, value}, true, nil
+	select {
+	case value := <-w.ch:
+		return []string{key, value}, true, nil
+	case <-expired:
+		db.mu.Lock()
+		defer db.mu.Unlock()
+
+		db.removeWaiter(key, w)
+
+		select {
+		case value := <-w.ch:
+			return []string{key, value}, true, nil
+		default:
+			return nil, false, nil
+		}
+	}
 }
 
 func (db *DB) LRange(key string, start, stop int) ([]string, error) {
@@ -194,6 +214,17 @@ func (db *DB) serveWaiters(key string, list listValue) listValue {
 	}
 
 	return list
+}
+
+func (db *DB) removeWaiter(key string, w *waiter) {
+	waiters := slices.DeleteFunc(db.waiters[key], func(x *waiter) bool {
+		return x == w
+	})
+	if len(waiters) == 0 {
+		delete(db.waiters, key)
+	} else {
+		db.waiters[key] = waiters
+	}
 }
 
 func (db *DB) lpop(key string, num int) (listValue, bool, error) {

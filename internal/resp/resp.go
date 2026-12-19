@@ -37,3 +37,7 @@ func Array(values []string) string {
 
 	return fmt.Sprintf("*%d%s%s", len(values), sep, elements.String())
 }
+
+func NullArray() string {
+	return fmt.Sprintf("*-1%s", sep)
+}

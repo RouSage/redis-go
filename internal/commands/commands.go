@@ -29,7 +29,7 @@ type Store interface {
 	RPush(key string, values ...string) (int, error)
 	LPush(key string, values ...string) (int, error)
 	LPop(key string, num int) ([]string, bool, error)
-	BLPop(key string) ([]string, bool, error)
+	BLPop(key string, timeout time.Duration) ([]string, bool, error)
 	LRange(key string, start, stop int) ([]string, error)
 	LLen(key string) (int, error)
 }
