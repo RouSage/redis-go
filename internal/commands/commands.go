@@ -21,6 +21,7 @@ const (
 	BLPOP   Command = "BLPOP"
 	LRANGE  Command = "LRANGE"
 	LLEN    Command = "LLEN"
+	TYPE    Command = "TYPE"
 )
 
 type Store interface {
@@ -32,6 +33,7 @@ type Store interface {
 	BLPop(key string, timeout time.Duration) ([]string, bool, error)
 	LRange(key string, start, stop int) ([]string, error)
 	LLen(key string) (int, error)
+	Type(key string) string
 }
 
 type Handler struct {
@@ -93,6 +95,9 @@ func (h *Handler) Handle(args []string) (string, error) {
 
 	case LLEN:
 		return h.llen(args)
+
+	case TYPE:
+		return h.typeCMD(args)
 
 	case COMMAND: // random return for COMMAND in order to use redis-cli
 		return resp.SimpleString("OK"), nil

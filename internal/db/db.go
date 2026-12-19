@@ -10,14 +10,14 @@ import (
 var ErrWrongType = errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 
 type value interface {
-	isValue()
+	Type() string
 }
 
 type stringValue string
 type listValue []string
 
-func (stringValue) isValue() {}
-func (listValue) isValue()   {}
+func (stringValue) Type() string { return "string" }
+func (listValue) Type() string   { return "list" }
 
 type waiter struct {
 	ch chan string // buffered, cap 1
@@ -196,6 +196,18 @@ func (db *DB) LLen(key string) (int, error) {
 	}
 
 	return len(list), nil
+}
+
+func (db *DB) Type(key string) string {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	data, ok := db.lookup(key)
+	if !ok {
+		return "none"
+	}
+
+	return data.value.Type()
 }
 
 func (db *DB) serveWaiters(key string, list listValue) listValue {

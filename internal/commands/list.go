@@ -126,3 +126,13 @@ func (h *Handler) llen(args []string) (string, error) {
 
 	return resp.Int(length), nil
 }
+
+func (h *Handler) typeCMD(args []string) (string, error) {
+	if err := assertExactArgs(args, TYPE, 2); err != nil {
+		return "", err
+	}
+
+	value := h.store.Type(args[1])
+
+	return resp.SimpleString(value), nil
+}
