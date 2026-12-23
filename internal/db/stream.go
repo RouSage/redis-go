@@ -7,7 +7,11 @@ import (
 	"strings"
 )
 
-var ErrInvalidStreamID = errors.New("ERR Invalid stream ID specified as stream command argument")
+var (
+	ErrInvalidStreamID = errors.New("ERR Invalid stream ID specified as stream command argument")
+	ErrStreamIDZero    = errors.New("ERR The ID specified in XADD must be greater than 0-0")
+	ErrSmallStreamID   = errors.New("ERR The ID specified in XADD is equal or smaller than the target stream top item")
+)
 
 type streamID struct {
 	ms  uint64
@@ -35,9 +39,19 @@ func (db *DB) XAdd(key string, id string, values ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if parsedID == (streamID{}) {
+		return "", ErrStreamIDZero
+	}
 	stream, err := db.lookupStream(key)
 	if err != nil {
 		return "", err
+	}
+
+	if len(stream) > 0 {
+		topID := stream[len(stream)-1].id
+		if err := validateStreamID(parsedID, topID); err != nil {
+			return "", err
+		}
 	}
 
 	entry := streamEntry{
@@ -48,6 +62,14 @@ func (db *DB) XAdd(key string, id string, values ...string) (string, error) {
 	db.store[key] = data{value: stream}
 
 	return entry.id.String(), nil
+}
+
+func validateStreamID(id streamID, topID streamID) error {
+	if id.ms < topID.ms || (id.ms == topID.ms && id.seq <= topID.seq) {
+		return ErrSmallStreamID
+	}
+
+	return nil
 }
 
 func parseStreamID(id string) (streamID, error) {
