@@ -73,6 +73,18 @@ func (db *DB) Get(key string) (string, bool, error) {
 	return string(s), ok, nil
 }
 
+func (db *DB) Type(key string) string {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	data, ok := db.lookup(key)
+	if !ok {
+		return "none"
+	}
+
+	return data.value.Type()
+}
+
 func (db *DB) RPush(key string, values ...string) (int, error) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -196,18 +208,6 @@ func (db *DB) LLen(key string) (int, error) {
 	}
 
 	return len(list), nil
-}
-
-func (db *DB) Type(key string) string {
-	db.mu.Lock()
-	defer db.mu.Unlock()
-
-	data, ok := db.lookup(key)
-	if !ok {
-		return "none"
-	}
-
-	return data.value.Type()
 }
 
 func (db *DB) serveWaiters(key string, list listValue) listValue {

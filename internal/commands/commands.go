@@ -15,25 +15,31 @@ const (
 	SET     Command = "SET"
 	GET     Command = "GET"
 	COMMAND Command = "COMMAND"
-	RPUSH   Command = "RPUSH"
-	LPUSH   Command = "LPUSH"
-	LPOP    Command = "LPOP"
-	BLPOP   Command = "BLPOP"
-	LRANGE  Command = "LRANGE"
-	LLEN    Command = "LLEN"
 	TYPE    Command = "TYPE"
+
+	// List commands
+	RPUSH  Command = "RPUSH"
+	LPUSH  Command = "LPUSH"
+	LPOP   Command = "LPOP"
+	BLPOP  Command = "BLPOP"
+	LRANGE Command = "LRANGE"
+	LLEN   Command = "LLEN"
+
+	// Stream commands
+	XADD Command = "XADD"
 )
 
 type Store interface {
 	Set(key, value string, ttl time.Duration)
 	Get(key string) (string, bool, error)
+	Type(key string) string
 	RPush(key string, values ...string) (int, error)
 	LPush(key string, values ...string) (int, error)
 	LPop(key string, num int) ([]string, bool, error)
 	BLPop(key string, timeout time.Duration) ([]string, bool, error)
 	LRange(key string, start, stop int) ([]string, error)
 	LLen(key string) (int, error)
-	Type(key string) string
+	XAdd(key, id string, values ...string) (string, error)
 }
 
 type Handler struct {
@@ -78,6 +84,9 @@ func (h *Handler) Handle(args []string) (string, error) {
 
 		return resp.BulkString(value), nil
 
+	case TYPE:
+		return h.typeCMD(args)
+
 	case RPUSH:
 		return h.rpush(args)
 
@@ -96,8 +105,8 @@ func (h *Handler) Handle(args []string) (string, error) {
 	case LLEN:
 		return h.llen(args)
 
-	case TYPE:
-		return h.typeCMD(args)
+	case XADD:
+		return h.xadd(args)
 
 	case COMMAND: // random return for COMMAND in order to use redis-cli
 		return resp.SimpleString("OK"), nil
