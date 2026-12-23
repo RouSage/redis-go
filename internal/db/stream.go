@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var (
@@ -48,6 +49,13 @@ func (db *DB) XAdd(key string, id string, values ...string) (string, error) {
 	}
 	topItem, hasTopItem := getTopStreamItem(stream)
 
+	if parsedID.autoFull {
+		now := uint64(time.Now().UnixMilli())
+		parsedID.id.ms = now
+		if hasTopItem {
+			parsedID.id.ms = max(now, topItem.id.ms)
+		}
+	}
 	// - if the stream is empty for a given ms, the seq starts at 0
 	// - if there are already entries with the same ms, the new seq is the last seq plus 1
 	// - the only exception is when the ms is 0, in that case, the default seq starts at 1
@@ -106,13 +114,20 @@ func validateStreamID(id streamID, topID streamID) error {
 	return nil
 }
 
-type parseResult struct {
-	id      streamID
-	autoSeq bool
+type streamIDArg struct {
+	id       streamID
+	autoSeq  bool
+	autoFull bool
 }
 
-func parseStreamID(id string) (parseResult, error) {
-	result := parseResult{}
+func parseStreamID(id string) (streamIDArg, error) {
+	result := streamIDArg{}
+
+	if id == "*" {
+		result.autoSeq = true
+		result.autoFull = true
+		return result, nil
+	}
 
 	msStr, seqStr, ok := strings.Cut(id, "-")
 	if !ok {
