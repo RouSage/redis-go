@@ -3,6 +3,7 @@ package db
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -82,6 +83,57 @@ func (db *DB) XAdd(key string, id string, values ...string) (string, error) {
 	db.store[key] = data{value: stream}
 
 	return entry.id.String(), nil
+}
+
+type StreamEntryResponse struct {
+	ID     string
+	Fields []string
+}
+
+func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	if !strings.Contains(start, "-") {
+		start = start + fmt.Sprintf("-%d", 0)
+	}
+	if !strings.Contains(end, "-") {
+		end = end + fmt.Sprintf("-%d", uint64(math.MaxUint64))
+	}
+
+	parsedStart, err := parseStreamID(start)
+	if err != nil {
+		return nil, err
+	}
+	if parsedStart.autoFull || parsedStart.autoSeq {
+		return nil, ErrInvalidStreamID
+	}
+	parsedEnd, err := parseStreamID(end)
+	if err != nil {
+		return nil, err
+	}
+	if parsedEnd.autoFull || parsedEnd.autoSeq {
+		return nil, ErrInvalidStreamID
+	}
+
+	stream, err := db.lookupStream(key)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := []StreamEntryResponse{}
+	for _, entry := range stream {
+		if (entry.id.ms < parsedStart.id.ms) || (entry.id.ms == parsedStart.id.ms && entry.id.seq < parsedStart.id.seq) {
+			continue
+		}
+		if (entry.id.ms > parsedEnd.id.ms) || (entry.id.ms == parsedEnd.id.ms && entry.id.seq > parsedEnd.id.seq) {
+			continue
+		}
+
+		resp = append(resp, StreamEntryResponse{ID: entry.id.String(), Fields: entry.fields})
+	}
+
+	return resp, nil
 }
 
 func (db *DB) lookupStream(key string) (streamValue, error) {

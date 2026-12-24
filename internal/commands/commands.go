@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/codecrafters-io/redis-starter-go/internal/db"
 	"github.com/codecrafters-io/redis-starter-go/internal/resp"
 )
 
@@ -26,7 +27,8 @@ const (
 	LLEN   Command = "LLEN"
 
 	// Stream commands
-	XADD Command = "XADD"
+	XADD   Command = "XADD"
+	XRANGE Command = "XRANGE"
 )
 
 type Store interface {
@@ -40,6 +42,7 @@ type Store interface {
 	LRange(key string, start, stop int) ([]string, error)
 	LLen(key string) (int, error)
 	XAdd(key, id string, values ...string) (string, error)
+	XRange(key, start, end string) ([]db.StreamEntryResponse, error)
 }
 
 type Handler struct {
@@ -107,6 +110,9 @@ func (h *Handler) Handle(args []string) (string, error) {
 
 	case XADD:
 		return h.xadd(args)
+
+	case XRANGE:
+		return h.xrange(args)
 
 	case COMMAND: // random return for COMMAND in order to use redis-cli
 		return resp.SimpleString("OK"), nil
