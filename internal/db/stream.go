@@ -102,30 +102,18 @@ type StreamEntryResponse struct {
 }
 
 func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
+
+	parsedStart, err := parseRangeID(start, 0)
+	if err != nil {
+		return nil, err
+	}
+	parsedEnd, err := parseRangeID(end, math.MaxUint64)
+	if err != nil {
+		return nil, err
+	}
+
 	db.mu.Lock()
 	defer db.mu.Unlock()
-
-	if !strings.Contains(start, "-") {
-		start = start + fmt.Sprintf("-%d", 0)
-	}
-	if !strings.Contains(end, "-") {
-		end = end + fmt.Sprintf("-%d", uint64(math.MaxUint64))
-	}
-
-	parsedStart, err := parseStreamID(start)
-	if err != nil {
-		return nil, err
-	}
-	if parsedStart.autoFull || parsedStart.autoSeq {
-		return nil, ErrInvalidStreamID
-	}
-	parsedEnd, err := parseStreamID(end)
-	if err != nil {
-		return nil, err
-	}
-	if parsedEnd.autoFull || parsedEnd.autoSeq {
-		return nil, ErrInvalidStreamID
-	}
 
 	stream, err := db.lookupStream(key)
 	if err != nil {
@@ -134,7 +122,7 @@ func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
 
 	resp := []StreamEntryResponse{}
 	for _, entry := range stream {
-		if entry.id.compare(parsedStart.id) < 0 || entry.id.compare(parsedEnd.id) > 0 {
+		if entry.id.compare(parsedStart) < 0 || entry.id.compare(parsedEnd) > 0 {
 			continue
 		}
 
@@ -172,6 +160,25 @@ func validateStreamID(id streamID, topID streamID) error {
 	}
 
 	return nil
+}
+
+func parseRangeID(id string, defaultSeq uint64) (streamID, error) {
+	msStr, seqStr, hasSeq := strings.Cut(id, "-")
+
+	ms, err := strconv.ParseUint(msStr, 10, 64)
+	if err != nil {
+		return streamID{}, ErrInvalidStreamID
+	}
+	if !hasSeq {
+		return streamID{ms: ms, seq: defaultSeq}, nil
+	}
+
+	seq, err := strconv.ParseUint(seqStr, 10, 64)
+	if err != nil {
+		return streamID{}, ErrInvalidStreamID
+	}
+
+	return streamID{ms: ms, seq: seq}, nil
 }
 
 type streamIDArg struct {
