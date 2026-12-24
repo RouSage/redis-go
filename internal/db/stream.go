@@ -102,22 +102,13 @@ type StreamEntryResponse struct {
 }
 
 func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
-	var (
-		err         error
-		parsedStart = streamID{}
-		parsedEnd   = streamID{seq: math.MaxUint64}
-	)
-	if start != "-" {
-		parsedStart, err = parseRangeID(start, 0)
-		if err != nil {
-			return nil, err
-		}
+	parsedStart, err := parseRangeID(start, 0)
+	if err != nil {
+		return nil, err
 	}
-	if end != "+" {
-		parsedEnd, err = parseRangeID(end, math.MaxUint64)
-		if err != nil {
-			return nil, err
-		}
+	parsedEnd, err := parseRangeID(end, math.MaxUint64)
+	if err != nil {
+		return nil, err
 	}
 
 	db.mu.Lock()
@@ -171,6 +162,13 @@ func validateStreamID(id streamID, topID streamID) error {
 }
 
 func parseRangeID(id string, defaultSeq uint64) (streamID, error) {
+	switch id {
+	case "-":
+		return streamID{ms: 0, seq: 0}, nil
+	case "+":
+		return streamID{ms: math.MaxUint64, seq: math.MaxUint64}, nil
+	}
+
 	msStr, seqStr, hasSeq := strings.Cut(id, "-")
 
 	ms, err := strconv.ParseUint(msStr, 10, 64)
