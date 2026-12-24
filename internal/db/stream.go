@@ -105,6 +105,7 @@ func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
 	var (
 		err         error
 		parsedStart = streamID{}
+		parsedEnd   = streamID{seq: math.MaxUint64}
 	)
 	if start != "-" {
 		parsedStart, err = parseRangeID(start, 0)
@@ -112,9 +113,11 @@ func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
 			return nil, err
 		}
 	}
-	parsedEnd, err := parseRangeID(end, math.MaxUint64)
-	if err != nil {
-		return nil, err
+	if end != "+" {
+		parsedEnd, err = parseRangeID(end, math.MaxUint64)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	db.mu.Lock()
