@@ -102,10 +102,15 @@ type StreamEntryResponse struct {
 }
 
 func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
-
-	parsedStart, err := parseRangeID(start, 0)
-	if err != nil {
-		return nil, err
+	var (
+		err         error
+		parsedStart = streamID{}
+	)
+	if start != "-" {
+		parsedStart, err = parseRangeID(start, 0)
+		if err != nil {
+			return nil, err
+		}
 	}
 	parsedEnd, err := parseRangeID(end, math.MaxUint64)
 	if err != nil {
