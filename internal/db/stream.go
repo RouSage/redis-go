@@ -24,6 +24,17 @@ func (id streamID) String() string {
 	return fmt.Sprintf("%d-%d", id.ms, id.seq)
 }
 
+func (id streamID) compare(other streamID) int {
+	if id.ms < other.ms || (id.ms == other.ms && id.seq < other.seq) {
+		return -1
+	}
+	if id.ms > other.ms || (id.ms == other.ms && id.seq > other.seq) {
+		return 1
+	}
+
+	return 0
+}
+
 type streamEntry struct {
 	id     streamID
 	fields []string
@@ -123,10 +134,7 @@ func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
 
 	resp := []StreamEntryResponse{}
 	for _, entry := range stream {
-		if (entry.id.ms < parsedStart.id.ms) || (entry.id.ms == parsedStart.id.ms && entry.id.seq < parsedStart.id.seq) {
-			continue
-		}
-		if (entry.id.ms > parsedEnd.id.ms) || (entry.id.ms == parsedEnd.id.ms && entry.id.seq > parsedEnd.id.seq) {
+		if entry.id.compare(parsedStart.id) < 0 || entry.id.compare(parsedEnd.id) > 0 {
 			continue
 		}
 
