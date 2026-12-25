@@ -131,6 +131,32 @@ func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
 	return resp, nil
 }
 
+func (db *DB) XRead(key, id string) ([]StreamEntryResponse, error) {
+	parsedID, err := parseRangeID(id, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	stream, err := db.lookupStream(key)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := []StreamEntryResponse{}
+	for _, entry := range stream {
+		if entry.id.compare(parsedID) <= 0 {
+			continue
+		}
+
+		resp = append(resp, StreamEntryResponse{ID: entry.id.String(), Fields: entry.fields})
+	}
+
+	return resp, nil
+}
+
 func (db *DB) lookupStream(key string) (streamValue, error) {
 	d, ok := db.lookup(key)
 	if !ok {

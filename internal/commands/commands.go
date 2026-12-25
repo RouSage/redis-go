@@ -29,6 +29,7 @@ const (
 	// Stream commands
 	XADD   Command = "XADD"
 	XRANGE Command = "XRANGE"
+	XREAD  Command = "XREAD"
 )
 
 type Store interface {
@@ -43,6 +44,7 @@ type Store interface {
 	LLen(key string) (int, error)
 	XAdd(key, id string, values ...string) (string, error)
 	XRange(key, start, end string) ([]db.StreamEntryResponse, error)
+	XRead(key, id string) ([]db.StreamEntryResponse, error)
 }
 
 type Handler struct {
@@ -113,6 +115,9 @@ func (h *Handler) Handle(args []string) (string, error) {
 
 	case XRANGE:
 		return h.xrange(args)
+
+	case XREAD:
+		return h.xread(args)
 
 	case COMMAND: // random return for COMMAND in order to use redis-cli
 		return resp.SimpleString("OK"), nil
