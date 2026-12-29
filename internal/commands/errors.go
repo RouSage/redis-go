@@ -13,6 +13,7 @@ var (
 	errOutOfRange      = errors.New("ERR value is out of range, must be positive")
 	errInvalidTimeout  = errors.New("ERR timeout is not a float or out of range")
 	errNegativeTimeout = errors.New("ERR timeout is negative")
+	errUnbalancedXRead = errors.New("ERR Unbalanced 'xread' list of streams: for each stream key an ID or '$' must be specified")
 )
 
 func errWrongArgs(cmd string) error {

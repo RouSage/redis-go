@@ -46,18 +46,28 @@ func (h *Handler) xread(args []string) (string, error) {
 		return "", errSyntax
 	}
 
-	key := args[2]
-	entries, err := h.store.XRead(key, args[3])
+	rest := args[2:]
+	if len(rest)%2 != 0 {
+		return "", errUnbalancedXRead
+	}
+	mid := len(rest) / 2
+	keys, ids := rest[:mid], rest[mid:]
+
+	streams, err := h.store.XRead(keys, ids)
 	if err != nil {
 		return "", err
 	}
-	if len(entries) == 0 {
+	if len(streams) == 0 {
 		return resp.NullArray(), nil
 	}
 
-	encodedEntries := encodeEntries(entries)
+	encodedStreams := make([]string, 0, len(streams))
+	for _, stream := range streams {
+		encodedEntries := encodeEntries(stream.Entries)
+		encodedStreams = append(encodedStreams, resp.RawArray(resp.BulkString(stream.Key), encodedEntries))
+	}
 
-	return resp.RawArray(resp.RawArray(resp.BulkString(key), encodedEntries)), nil
+	return resp.RawArray(encodedStreams...), nil
 }
 
 func encodeEntries(entries []db.StreamEntryResponse) string {

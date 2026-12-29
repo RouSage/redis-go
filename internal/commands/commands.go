@@ -44,7 +44,7 @@ type Store interface {
 	LLen(key string) (int, error)
 	XAdd(key, id string, values ...string) (string, error)
 	XRange(key, start, end string) ([]db.StreamEntryResponse, error)
-	XRead(key, id string) ([]db.StreamEntryResponse, error)
+	XRead(keys, ids []string) ([]db.StreamResponse, error)
 }
 
 type Handler struct {

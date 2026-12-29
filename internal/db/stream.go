@@ -131,27 +131,47 @@ func (db *DB) XRange(key, start, end string) ([]StreamEntryResponse, error) {
 	return resp, nil
 }
 
-func (db *DB) XRead(key, id string) ([]StreamEntryResponse, error) {
-	parsedID, err := parseRangeID(id, 0)
-	if err != nil {
-		return nil, err
+type StreamResponse struct {
+	Key     string
+	Entries []StreamEntryResponse
+}
+
+func (db *DB) XRead(keys, ids []string) ([]StreamResponse, error) {
+	parsedIDs := make([]streamID, 0, len(ids))
+	for _, id := range ids {
+		parsedID, err := parseRangeID(id, 0)
+		if err != nil {
+			return nil, err
+		}
+		parsedIDs = append(parsedIDs, parsedID)
 	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
-	stream, err := db.lookupStream(key)
-	if err != nil {
-		return nil, err
-	}
+	resp := make([]StreamResponse, 0, len(keys))
 
-	resp := []StreamEntryResponse{}
-	for _, entry := range stream {
-		if entry.id.compare(parsedID) <= 0 {
-			continue
+	for i := range len(keys) {
+		key, id := keys[i], parsedIDs[i]
+
+		stream, err := db.lookupStream(key)
+		if err != nil {
+			return nil, err
 		}
 
-		resp = append(resp, StreamEntryResponse{ID: entry.id.String(), Fields: entry.fields})
+		entries := []StreamEntryResponse{}
+		for _, entry := range stream {
+			if entry.id.compare(id) <= 0 {
+				continue
+			}
+
+			entries = append(entries, StreamEntryResponse{ID: entry.id.String(), Fields: entry.fields})
+		}
+
+		// skip empty streams
+		if len(entries) > 0 {
+			resp = append(resp, StreamResponse{Key: key, Entries: entries})
+		}
 	}
 
 	return resp, nil
